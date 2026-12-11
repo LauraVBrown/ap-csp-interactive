@@ -1,0 +1,34 @@
+'use strict';
+const machines=[
+['01 · Warm-up',x=>x+7,[2,9],'Compare the difference between input and output.'],
+['02 · Warm-up',x=>4*x,[2,5],'Try 0 and 1.'],
+['03 · Warm-up',x=>3*x+1,[2,5],'Compare how much the output changes when the input increases by one.'],
+['04 · Warm-up',x=>x*x,[2,5],'Try consecutive small numbers.'],
+['05 · Warm-up',x=>2*x-5,[4,9],'What happens at zero?'],
+['06 · Groups',x=>Math.floor(x/4),[9,15],'Try values on either side of a multiple of four.'],
+['07 · Groups',x=>x%5,[3,7],'Look for a repeating pattern.'],
+['08 · Groups',x=>Math.ceil(x/6),[7,13],'When does the output increase?'],
+['09 · Groups',x=>(8-x%8)%8,[5,10],'Try an exact multiple of eight.'],
+['10 · Groups',x=>Math.floor(x/10)%10,[34,67],'Try numbers with three digits.'],
+['11 · Mixed operations',x=>Math.abs(x-20),[14,25],'Try values on both sides of twenty.'],
+['12 · Mixed operations',x=>Math.floor(Math.sqrt(x)),[10,26],'Try perfect squares and their neighbors.'],
+['13 · Mixed operations',x=>Math.floor(x/60)*100+x%60,[75,125],'Think about minutes and seconds.'],
+['14 · Mixed operations',x=>x%10+Math.floor(x/10)%10,[34,57],'Change one digit at a time.'],
+['15 · Mixed operations',x=>Math.min(x,30),[12,45],'Investigate what happens above and below thirty.'],
+['16 · Challenge',x=>Math.max(0,x-12),[8,17],'Try inputs near twelve.'],
+['17 · Challenge',x=>Math.floor(x/3)*2+x%3,[8,13],'Compare groups of three and leftovers.'],
+['18 · Challenge',x=>Math.ceil(x/10)*10,[12,37],'Try exact multiples of ten.'],
+['19 · Challenge',x=>Math.floor(x/100)+Math.floor(x/10)%10+x%10,[123,456],'What happens when you change just one digit?'],
+['20 · Challenge',x=>Math.abs(x%12-6),[3,10],'Look for both repetition and symmetry.']
+];
+// Machine 19 is defined for 0..1000, including 1000 (sum of digits = 1).
+machines[18][1]=x=>Math.floor(x/1000)+Math.floor(x/100)%10+Math.floor(x/10)%10+x%10;
+const $=id=>document.getElementById(id), key='coding-nook-black-box-v1';let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{};let level=0,worker=null,timer=null,token=0,busy=false;const starter='# x is supplied by the test system.\n# Write your algorithm below.\n';
+function state(){return saved[level]||(saved[level]={probes:[],hypothesis:'',code:starter,done:false})}function save(){try{localStorage.setItem(key,JSON.stringify(saved))}catch{}}function el(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n}function progress(){ $('progress').textContent=`${Object.values(saved).filter(s=>s.done).length} of ${machines.length} machines solved`;Array.from($('level').options).forEach((o,i)=>o.textContent=(saved[i]?.done?'✓ ':'')+machines[i][0]);}
+function observations(){const s=state(),m=machines[level];$('observations').replaceChildren();for(const x of [...m[2],...s.probes]){const tr=el('tr','');tr.append(el('td',String(x)),el('td',String(m[1](x))));$('observations').append(tr)}$('remaining').textContent=`${6-s.probes.length} experiments remaining`;$('probeBtn').disabled=s.probes.length>=6;}
+function chips(results=[]){$('chips').replaceChildren();for(let i=0;i<6;i++){const r=results[i];$('chips').append(el('span',`Test ${i+1} ${r?(r.pass?'✓':'✗'):'–'}`,'chip '+(r?(r.pass?'pass':'fail'):'pending')))}}
+function stop(){token++;clearTimeout(timer);if(worker)worker.terminate();worker=null;busy=false;$('run').disabled=false;}
+function load(){stop();const s=state();$('code').value=s.code;$('hypothesis').value=s.hypothesis;$('hint').hidden=true;$('hint').textContent=machines[level][3];$('details').replaceChildren();$('score').textContent='';$('status').textContent=s.done?'Previously solved. You can try again.':'Ready to investigate.';$('next').hidden=!s.done||level===machines.length-1;chips();observations();progress();}
+machines.forEach((m,i)=>{const o=el('option',m[0]);o.value=i;$('level').append(o)});$('level').onchange=()=>{level=Number($('level').value);load()};$('experiment').onsubmit=e=>{e.preventDefault();const x=Number($('probe').value),s=state();if(!Number.isInteger(x)||x<0||x>1000||s.probes.length>=6)return;if([...machines[level][2],...s.probes].includes(x)){$('remaining').textContent='Already tested. Choose a different input.';return}s.probes.push(x);save();observations();$('probe').value=''};$('hypothesis').oninput=()=>{state().hypothesis=$('hypothesis').value;save()};$('code').oninput=()=>{state().code=$('code').value;save()};$('hintBtn').onclick=()=>{$('hint').hidden=!$('hint').hidden};$('reset').onclick=()=>{if(confirm('Clear this machine’s experiments, draft and completion?')){delete saved[level];save();load()}};$('next').onclick=()=>{if(level<machines.length-1){level++;$('level').value=level;load()}};
+function cases(){const m=machines[level],pool=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,19,20,21,29,30,31,59,60,61,99,100,101,123,456,999,1000].filter(x=>![...m[2],...state().probes].includes(x));const chosen=[];while(chosen.length<6){chosen.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])}return chosen.map(x=>({data:{x},expected:String(m[1](x))}))}
+$('run').onclick=()=>{if(busy)return;if(!state().hypothesis.trim()){$('status').textContent='Record your hypothesis before testing your code.';$('hypothesis').focus();return}if(!state().code.trim())return;busy=true;$('run').disabled=true;$('next').hidden=true;chips();$('details').replaceChildren();$('score').textContent='';$('status').textContent='Loading Python…';const runToken=++token, tests=cases(),code=state().code;function fail(msg){if(runToken!==token)return;stop();$('status').textContent=msg}function timeout(ms,msg){clearTimeout(timer);timer=setTimeout(()=>fail(msg),ms)}try{worker=new Worker('gym-worker.js');worker.onerror=()=>fail('Python worker failed to load. Check your connection or school network.');worker.onmessage=({data:m})=>{if(runToken!==token)return;if(m.type==='ready'){$('status').textContent='Checking your algorithm…';timeout(12000,'Execution timed out. Check your code and try again.');worker.postMessage({type:'run',mode:'vars',code,cases:tests})}else if(m.type==='error'){fail('Python error: '+m.message)}else if(m.type==='results'){const results=m.results;stop();chips(results);const n=results.filter(r=>r.pass).length;$('score').textContent=`${n} of ${tests.length} passed`;$('status').textContent=n===tests.length?'Mystery solved!':'Revise your hypothesis or code and try again.';results.forEach((r,i)=>{const d=el('details','');d.append(el('summary',`Test ${i+1} ${r.pass?'✓':'✗'}`,r.pass?'pass':'fail'),el('pre',`x = ${tests[i].data.x}\nExpected: ${tests[i].expected}\nYour output: ${r.actual||'(none)'}${r.error?'\n'+r.error:''}`));$('details').append(d)});if(n===tests.length){state().done=true;save();progress();$('next').hidden=level===machines.length-1;}}};timeout(90000,'Python could not load. The school network may block the CDN.');worker.postMessage({type:'init'})}catch(e){fail(String(e))}};load();
